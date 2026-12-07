@@ -29,14 +29,30 @@ public sealed record UserResponse(
     DateTime CreatedAtUtc,
     DateTime UpdatedAtUtc,
     IReadOnlyCollection<string> Roles,
-    IReadOnlyCollection<string> Permissions);
+    IReadOnlyCollection<string> Permissions,
+    bool TwoFactorEnabled);
 
 public sealed record AuthResponse(
-    string AccessToken,
-    DateTime AccessTokenExpiresAtUtc,
-    string RefreshToken,
-    DateTime RefreshTokenExpiresAtUtc,
-    UserResponse User);
+    string? AccessToken,
+    DateTime? AccessTokenExpiresAtUtc,
+    string? RefreshToken,
+    DateTime? RefreshTokenExpiresAtUtc,
+    UserResponse? User,
+    bool RequiresTwoFactor = false,
+    string? TwoFactorToken = null,
+    DateTime? TwoFactorTokenExpiresAtUtc = null);
+
+public sealed record TwoFactorSetupResponse(
+    string SecretKey,
+    string OtpAuthUri,
+    string ManualEntryKey);
+
+public sealed record TwoFactorStatusResponse(
+    bool Enabled,
+    int RemainingRecoveryCodes);
+
+public sealed record RecoveryCodesResponse(
+    IReadOnlyList<string> RecoveryCodes);
 
 public sealed record SessionResponse(
     Guid Id,

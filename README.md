@@ -96,6 +96,12 @@ dotnet ef database update --project src/IamService.Infrastructure --startup-proj
 | Auth | `PUT` | `/api/v1/auth/me` | Authenticated |
 | Auth | `GET` | `/api/v1/auth/sessions` | Authenticated |
 | Auth | `DELETE` | `/api/v1/auth/sessions/{sessionId}` | Authenticated |
+| 2FA | `GET` | `/api/v1/auth/2fa/status` | Authenticated |
+| 2FA | `POST` | `/api/v1/auth/2fa/setup` | Authenticated |
+| 2FA | `POST` | `/api/v1/auth/2fa/enable` | Authenticated |
+| 2FA | `POST` | `/api/v1/auth/2fa/verify-login` | Public (2FA challenge token) |
+| 2FA | `POST` | `/api/v1/auth/2fa/recovery-codes/regenerate` | Authenticated |
+| 2FA | `POST` | `/api/v1/auth/2fa/disable` | Authenticated |
 | Users | `GET` | `/api/v1/users` | `users:read` |
 | Users | `GET` | `/api/v1/users/{id}` | `users:read` |
 | Users | `POST` | `/api/v1/users` | `users:write` |
@@ -104,6 +110,7 @@ dotnet ef database update --project src/IamService.Infrastructure --startup-proj
 | Users | `PUT` | `/api/v1/users/{id}/roles` | `users:assign-roles` |
 | Users | `POST` | `/api/v1/users/{id}/unlock` | `users:write` |
 | Users | `POST` | `/api/v1/users/{id}/reset-password` | `users:write` |
+| Users | `POST` | `/api/v1/users/{id}/reset-2fa` | `users:write` |
 | Roles | `GET` | `/api/v1/roles` | `roles:read` |
 | Roles | `GET` | `/api/v1/roles/{id}` | `roles:read` |
 | Roles | `POST` | `/api/v1/roles` | `roles:write` |

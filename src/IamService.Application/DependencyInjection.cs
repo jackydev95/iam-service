@@ -21,6 +21,12 @@ public static class DependencyInjection
         services.AddScoped<ILogoutAllUseCase, LogoutAllUseCaseImpl>();
         services.AddScoped<IListSessionsUseCase, ListSessionsUseCaseImpl>();
         services.AddScoped<IRevokeSessionUseCase, RevokeSessionUseCaseImpl>();
+        services.AddScoped<IGetTwoFactorStatusUseCase, GetTwoFactorStatusUseCaseImpl>();
+        services.AddScoped<ISetupTwoFactorUseCase, SetupTwoFactorUseCaseImpl>();
+        services.AddScoped<IEnableTwoFactorUseCase, EnableTwoFactorUseCaseImpl>();
+        services.AddScoped<IVerifyTwoFactorLoginUseCase, VerifyTwoFactorLoginUseCaseImpl>();
+        services.AddScoped<IDisableTwoFactorUseCase, DisableTwoFactorUseCaseImpl>();
+        services.AddScoped<IRegenerateRecoveryCodesUseCase, RegenerateRecoveryCodesUseCaseImpl>();
 
         services.AddScoped<ICreateUserUseCase, CreateUserUseCaseImpl>();
         services.AddScoped<IGetUserUseCase, GetUserUseCaseImpl>();
@@ -30,6 +36,7 @@ public static class DependencyInjection
         services.AddScoped<IAssignRolesToUserUseCase, AssignRolesToUserUseCaseImpl>();
         services.AddScoped<IUnlockUserUseCase, UnlockUserUseCaseImpl>();
         services.AddScoped<IAdminResetPasswordUseCase, AdminResetPasswordUseCaseImpl>();
+        services.AddScoped<IAdminResetTwoFactorUseCase, AdminResetTwoFactorUseCaseImpl>();
 
         services.AddScoped<ICreateRoleUseCase, CreateRoleUseCaseImpl>();
         services.AddScoped<IGetRoleUseCase, GetRoleUseCaseImpl>();

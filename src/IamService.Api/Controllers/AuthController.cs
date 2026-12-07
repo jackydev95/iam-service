@@ -21,6 +21,12 @@ public sealed class AuthController : ControllerBase
     private readonly ILogoutAllUseCase _logoutAllUseCase;
     private readonly IListSessionsUseCase _listSessionsUseCase;
     private readonly IRevokeSessionUseCase _revokeSessionUseCase;
+    private readonly IGetTwoFactorStatusUseCase _getTwoFactorStatusUseCase;
+    private readonly ISetupTwoFactorUseCase _setupTwoFactorUseCase;
+    private readonly IEnableTwoFactorUseCase _enableTwoFactorUseCase;
+    private readonly IVerifyTwoFactorLoginUseCase _verifyTwoFactorLoginUseCase;
+    private readonly IDisableTwoFactorUseCase _disableTwoFactorUseCase;
+    private readonly IRegenerateRecoveryCodesUseCase _regenerateRecoveryCodesUseCase;
     private readonly IGetUserUseCase _getUserUseCase;
 
     public AuthController(
@@ -33,6 +39,12 @@ public sealed class AuthController : ControllerBase
         ILogoutAllUseCase logoutAllUseCase,
         IListSessionsUseCase listSessionsUseCase,
         IRevokeSessionUseCase revokeSessionUseCase,
+        IGetTwoFactorStatusUseCase getTwoFactorStatusUseCase,
+        ISetupTwoFactorUseCase setupTwoFactorUseCase,
+        IEnableTwoFactorUseCase enableTwoFactorUseCase,
+        IVerifyTwoFactorLoginUseCase verifyTwoFactorLoginUseCase,
+        IDisableTwoFactorUseCase disableTwoFactorUseCase,
+        IRegenerateRecoveryCodesUseCase regenerateRecoveryCodesUseCase,
         IGetUserUseCase getUserUseCase)
     {
         _registerUseCase = registerUseCase;
@@ -44,6 +56,12 @@ public sealed class AuthController : ControllerBase
         _logoutAllUseCase = logoutAllUseCase;
         _listSessionsUseCase = listSessionsUseCase;
         _revokeSessionUseCase = revokeSessionUseCase;
+        _getTwoFactorStatusUseCase = getTwoFactorStatusUseCase;
+        _setupTwoFactorUseCase = setupTwoFactorUseCase;
+        _enableTwoFactorUseCase = enableTwoFactorUseCase;
+        _verifyTwoFactorLoginUseCase = verifyTwoFactorLoginUseCase;
+        _disableTwoFactorUseCase = disableTwoFactorUseCase;
+        _regenerateRecoveryCodesUseCase = regenerateRecoveryCodesUseCase;
         _getUserUseCase = getUserUseCase;
     }
 
@@ -192,6 +210,107 @@ public sealed class AuthController : ControllerBase
             new RevokeSessionCommand(userId.Value, sessionId, this.GetClientIp()),
             cancellationToken);
 
+        return NoContent();
+    }
+
+    [HttpGet("2fa/status")]
+    [Authorize]
+    [ProducesResponseType(typeof(TwoFactorStatusResponse), StatusCodes.Status200OK)]
+    public async Task<ActionResult<TwoFactorStatusResponse>> GetTwoFactorStatus(CancellationToken cancellationToken)
+    {
+        var userId = this.GetCurrentUserId();
+        if (!userId.HasValue)
+            return Unauthorized();
+
+        var result = await _getTwoFactorStatusUseCase.ExecuteAsync(userId.Value, cancellationToken);
+        return Ok(ApiMapper.ToResponse(result));
+    }
+
+    [HttpPost("2fa/setup")]
+    [Authorize]
+    [ProducesResponseType(typeof(TwoFactorSetupResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<TwoFactorSetupResponse>> SetupTwoFactor(CancellationToken cancellationToken)
+    {
+        var userId = this.GetCurrentUserId();
+        if (!userId.HasValue)
+            return Unauthorized();
+
+        var result = await _setupTwoFactorUseCase.ExecuteAsync(
+            new SetupTwoFactorCommand(userId.Value, this.GetClientIp()),
+            cancellationToken);
+        return Ok(ApiMapper.ToResponse(result));
+    }
+
+    [HttpPost("2fa/enable")]
+    [Authorize]
+    [ProducesResponseType(typeof(RecoveryCodesResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<RecoveryCodesResponse>> EnableTwoFactor(
+        [FromBody] EnableTwoFactorRequest request,
+        CancellationToken cancellationToken)
+    {
+        var userId = this.GetCurrentUserId();
+        if (!userId.HasValue)
+            return Unauthorized();
+
+        var result = await _enableTwoFactorUseCase.ExecuteAsync(
+            ApiMapper.ToCommand(userId.Value, request, this.GetClientIp()),
+            cancellationToken);
+        return Ok(ApiMapper.ToResponse(result));
+    }
+
+    [HttpPost("2fa/verify-login")]
+    [AllowAnonymous]
+    [ProducesResponseType(typeof(AuthResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    public async Task<ActionResult<AuthResponse>> VerifyTwoFactorLogin(
+        [FromBody] VerifyTwoFactorLoginRequest request,
+        CancellationToken cancellationToken)
+    {
+        var result = await _verifyTwoFactorLoginUseCase.ExecuteAsync(
+            ApiMapper.ToCommand(request, this.GetClientIp()),
+            cancellationToken);
+        return Ok(ApiMapper.ToResponse(result));
+    }
+
+    [HttpPost("2fa/recovery-codes/regenerate")]
+    [Authorize]
+    [ProducesResponseType(typeof(RecoveryCodesResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    public async Task<ActionResult<RecoveryCodesResponse>> RegenerateRecoveryCodes(
+        [FromBody] RegenerateRecoveryCodesRequest request,
+        CancellationToken cancellationToken)
+    {
+        var userId = this.GetCurrentUserId();
+        if (!userId.HasValue)
+            return Unauthorized();
+
+        var result = await _regenerateRecoveryCodesUseCase.ExecuteAsync(
+            ApiMapper.ToCommand(userId.Value, request, this.GetClientIp()),
+            cancellationToken);
+        return Ok(ApiMapper.ToResponse(result));
+    }
+
+    [HttpPost("2fa/disable")]
+    [Authorize]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    public async Task<IActionResult> DisableTwoFactor(
+        [FromBody] DisableTwoFactorRequest request,
+        CancellationToken cancellationToken)
+    {
+        var userId = this.GetCurrentUserId();
+        if (!userId.HasValue)
+            return Unauthorized();
+
+        await _disableTwoFactorUseCase.ExecuteAsync(
+            ApiMapper.ToCommand(userId.Value, request, this.GetClientIp()),
+            cancellationToken);
         return NoContent();
     }
 }

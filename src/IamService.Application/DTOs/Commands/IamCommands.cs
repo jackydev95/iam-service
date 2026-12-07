@@ -45,6 +45,32 @@ public sealed record RevokeSessionCommand(
     Guid SessionId,
     string IpAddress);
 
+public sealed record SetupTwoFactorCommand(
+    Guid UserId,
+    string IpAddress);
+
+public sealed record EnableTwoFactorCommand(
+    Guid UserId,
+    string Code,
+    string IpAddress);
+
+public sealed record VerifyTwoFactorLoginCommand(
+    string TwoFactorToken,
+    string Code,
+    string IpAddress);
+
+public sealed record DisableTwoFactorCommand(
+    Guid UserId,
+    string Password,
+    string Code,
+    string IpAddress);
+
+public sealed record RegenerateRecoveryCodesCommand(
+    Guid UserId,
+    string Password,
+    string Code,
+    string IpAddress);
+
 public sealed record CreateUserCommand(
     string Username,
     string Email,

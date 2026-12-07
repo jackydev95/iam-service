@@ -37,7 +37,8 @@ public static class IamResultMapper
             user.CreatedAtUtc,
             user.UpdatedAtUtc,
             user.Roles.Select(r => r.Name).ToArray(),
-            user.GetPermissionCodes());
+            user.GetPermissionCodes(),
+            user.TwoFactorEnabled);
 
     public static SessionResult ToResult(RefreshToken token) =>
         new(

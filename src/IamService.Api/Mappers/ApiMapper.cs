@@ -25,6 +25,18 @@ public static class ApiMapper
     public static UpdateOwnProfileCommand ToCommand(Guid userId, UpdateOwnProfileRequest request, string ipAddress) =>
         new(userId, request.Email, request.FirstName ?? string.Empty, request.LastName ?? string.Empty, ipAddress);
 
+    public static EnableTwoFactorCommand ToCommand(Guid userId, EnableTwoFactorRequest request, string ipAddress) =>
+        new(userId, request.Code, ipAddress);
+
+    public static VerifyTwoFactorLoginCommand ToCommand(VerifyTwoFactorLoginRequest request, string ipAddress) =>
+        new(request.TwoFactorToken, request.Code, ipAddress);
+
+    public static DisableTwoFactorCommand ToCommand(Guid userId, DisableTwoFactorRequest request, string ipAddress) =>
+        new(userId, request.Password, request.Code, ipAddress);
+
+    public static RegenerateRecoveryCodesCommand ToCommand(Guid userId, RegenerateRecoveryCodesRequest request, string ipAddress) =>
+        new(userId, request.Password, request.Code, ipAddress);
+
     public static CreateUserCommand ToCommand(CreateUserRequest request, Guid? actorUserId, string ipAddress) =>
         new(request.Username, request.Email, request.Password, request.FirstName ?? string.Empty, request.LastName ?? string.Empty, request.RoleIds ?? [], actorUserId, ipAddress);
 
@@ -74,7 +86,8 @@ public static class ApiMapper
             result.CreatedAtUtc,
             result.UpdatedAtUtc,
             result.Roles,
-            result.Permissions);
+            result.Permissions,
+            result.TwoFactorEnabled);
 
     public static AuthResponse ToResponse(AuthResult result) =>
         new(
@@ -82,7 +95,19 @@ public static class ApiMapper
             result.AccessTokenExpiresAtUtc,
             result.RefreshToken,
             result.RefreshTokenExpiresAtUtc,
-            ToResponse(result.User));
+            result.User is null ? null : ToResponse(result.User),
+            result.RequiresTwoFactor,
+            result.TwoFactorToken,
+            result.TwoFactorTokenExpiresAtUtc);
+
+    public static TwoFactorSetupResponse ToResponse(TwoFactorSetupResult result) =>
+        new(result.SecretKey, result.OtpAuthUri, result.ManualEntryKey);
+
+    public static TwoFactorStatusResponse ToResponse(TwoFactorStatusResult result) =>
+        new(result.Enabled, result.RemainingRecoveryCodes);
+
+    public static RecoveryCodesResponse ToResponse(RecoveryCodesResult result) =>
+        new(result.RecoveryCodes);
 
     public static SessionResponse ToResponse(SessionResult result) =>
         new(result.Id, result.CreatedAtUtc, result.ExpiresAtUtc, result.CreatedByIp);

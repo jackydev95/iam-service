@@ -149,6 +149,25 @@ public sealed class LoginUseCaseImpl : ILoginUseCase
             throw new UnauthorizedDomainException("Invalid credentials.");
         }
 
+        if (user.TwoFactorEnabled)
+        {
+            var challenge = _tokenGenerator.GenerateTwoFactorChallengeToken(user);
+            await _auditLogRepository.AddAsync(
+                AuditLog.CreateNew(user.Id, "Auth.LoginChallenge", "User", $"2FA challenge issued for '{user.Username}'.", command.IpAddress, true, utcNow),
+                cancellationToken);
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
+
+            return new AuthResult(
+                AccessToken: null,
+                AccessTokenExpiresAtUtc: null,
+                RefreshToken: null,
+                RefreshTokenExpiresAtUtc: null,
+                User: null,
+                RequiresTwoFactor: true,
+                TwoFactorToken: challenge.TwoFactorToken,
+                TwoFactorTokenExpiresAtUtc: challenge.ExpiresAtUtc);
+        }
+
         user.RecordSuccessfulLogin(utcNow);
         var tokenPair = _tokenGenerator.GenerateTokens(user);
         var refreshToken = RefreshToken.CreateNew(

@@ -21,6 +21,7 @@ public sealed class UsersController : ControllerBase
     private readonly IAssignRolesToUserUseCase _assignRolesUseCase;
     private readonly IUnlockUserUseCase _unlockUserUseCase;
     private readonly IAdminResetPasswordUseCase _adminResetPasswordUseCase;
+    private readonly IAdminResetTwoFactorUseCase _adminResetTwoFactorUseCase;
 
     public UsersController(
         ICreateUserUseCase createUserUseCase,
@@ -30,7 +31,8 @@ public sealed class UsersController : ControllerBase
         IDeleteUserUseCase deleteUserUseCase,
         IAssignRolesToUserUseCase assignRolesUseCase,
         IUnlockUserUseCase unlockUserUseCase,
-        IAdminResetPasswordUseCase adminResetPasswordUseCase)
+        IAdminResetPasswordUseCase adminResetPasswordUseCase,
+        IAdminResetTwoFactorUseCase adminResetTwoFactorUseCase)
     {
         _createUserUseCase = createUserUseCase;
         _getUserUseCase = getUserUseCase;
@@ -40,6 +42,7 @@ public sealed class UsersController : ControllerBase
         _assignRolesUseCase = assignRolesUseCase;
         _unlockUserUseCase = unlockUserUseCase;
         _adminResetPasswordUseCase = adminResetPasswordUseCase;
+        _adminResetTwoFactorUseCase = adminResetTwoFactorUseCase;
     }
 
     [HttpGet]
@@ -151,5 +154,19 @@ public sealed class UsersController : ControllerBase
             ApiMapper.ToCommand(id, request, this.GetCurrentUserId(), this.GetClientIp()),
             cancellationToken);
         return NoContent();
+    }
+
+    [HttpPost("{id:guid}/reset-2fa")]
+    [RequirePermission("users:write")]
+    [ProducesResponseType(typeof(UserResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<UserResponse>> ResetTwoFactor(Guid id, CancellationToken cancellationToken)
+    {
+        var result = await _adminResetTwoFactorUseCase.ExecuteAsync(
+            id,
+            this.GetCurrentUserId(),
+            this.GetClientIp(),
+            cancellationToken);
+        return Ok(ApiMapper.ToResponse(result));
     }
 }

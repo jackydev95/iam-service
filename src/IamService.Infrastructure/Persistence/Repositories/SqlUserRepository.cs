@@ -108,6 +108,8 @@ public sealed class SqlUserRepository : IUserRepository
             FailedLoginAttempts = user.FailedLoginAttempts,
             LockedUntilUtc = user.LockedUntilUtc,
             LastLoginAtUtc = user.LastLoginAtUtc,
+            TwoFactorEnabled = user.TwoFactorEnabled,
+            TwoFactorSecretKey = user.TwoFactorSecretKey,
             CreatedAtUtc = user.CreatedAtUtc,
             UpdatedAtUtc = user.UpdatedAtUtc,
             UserRoles = user.Roles.Select(r => new UserRoleEntity
@@ -138,6 +140,8 @@ public sealed class SqlUserRepository : IUserRepository
         entity.FailedLoginAttempts = user.FailedLoginAttempts;
         entity.LockedUntilUtc = user.LockedUntilUtc;
         entity.LastLoginAtUtc = user.LastLoginAtUtc;
+        entity.TwoFactorEnabled = user.TwoFactorEnabled;
+        entity.TwoFactorSecretKey = user.TwoFactorSecretKey;
         entity.UpdatedAtUtc = user.UpdatedAtUtc;
 
         var targetRoleIds = user.Roles.Select(r => r.Id).ToHashSet();

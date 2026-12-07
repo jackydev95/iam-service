@@ -16,6 +16,7 @@ public sealed class UserEntityConfiguration : IEntityTypeConfiguration<UserEntit
         builder.Property(u => u.PasswordHash).IsRequired().HasMaxLength(512);
         builder.Property(u => u.FirstName).IsRequired().HasMaxLength(100);
         builder.Property(u => u.LastName).IsRequired().HasMaxLength(100);
+        builder.Property(u => u.TwoFactorSecretKey).HasMaxLength(128);
 
         builder.HasIndex(u => u.Username).IsUnique();
         builder.HasIndex(u => u.Email).IsUnique();
@@ -128,5 +129,22 @@ public sealed class AuditLogEntityConfiguration : IEntityTypeConfiguration<Audit
 
         builder.HasIndex(al => al.UserId);
         builder.HasIndex(al => al.CreatedAtUtc);
+    }
+}
+
+public sealed class TwoFactorRecoveryCodeEntityConfiguration : IEntityTypeConfiguration<TwoFactorRecoveryCodeEntity>
+{
+    public void Configure(EntityTypeBuilder<TwoFactorRecoveryCodeEntity> builder)
+    {
+        builder.ToTable("TwoFactorRecoveryCodes");
+        builder.HasKey(rc => rc.Id);
+
+        builder.Property(rc => rc.CodeHash).IsRequired().HasMaxLength(128);
+        builder.HasIndex(rc => new { rc.UserId, rc.UsedAtUtc });
+
+        builder.HasOne(rc => rc.User)
+            .WithMany(u => u.TwoFactorRecoveryCodes)
+            .HasForeignKey(rc => rc.UserId)
+            .OnDelete(DeleteBehavior.Cascade);
     }
 }

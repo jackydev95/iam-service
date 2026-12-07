@@ -56,6 +56,7 @@ public sealed class AuthUseCasesTests
 
         Assert.Equal("access-jwt", result.AccessToken);
         Assert.Equal("raw-refresh", result.RefreshToken);
+        Assert.NotNull(result.User);
         Assert.Equal("alice", result.User.Username);
         Assert.Contains("User", result.User.Roles);
         _userRepo.Verify(r => r.AddAsync(It.IsAny<User>(), It.IsAny<CancellationToken>()), Times.Once);

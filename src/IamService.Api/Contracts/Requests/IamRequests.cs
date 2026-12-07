@@ -32,6 +32,21 @@ public sealed record UpdateOwnProfileRequest(
 public sealed record AdminResetPasswordRequest(
     [Required, MinLength(8), MaxLength(128)] string NewPassword);
 
+public sealed record EnableTwoFactorRequest(
+    [Required, MinLength(6), MaxLength(16)] string Code);
+
+public sealed record VerifyTwoFactorLoginRequest(
+    [Required] string TwoFactorToken,
+    [Required, MinLength(6), MaxLength(16)] string Code);
+
+public sealed record DisableTwoFactorRequest(
+    [Required] string Password,
+    [Required, MinLength(6), MaxLength(16)] string Code);
+
+public sealed record RegenerateRecoveryCodesRequest(
+    [Required] string Password,
+    [Required, MinLength(6), MaxLength(16)] string Code);
+
 public sealed record CreateUserRequest(
     [Required, MinLength(3), MaxLength(64)] string Username,
     [Required, EmailAddress, MaxLength(256)] string Email,

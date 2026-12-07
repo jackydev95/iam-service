@@ -37,11 +37,13 @@ public static class DependencyInjection
         services.AddScoped<IPermissionRepository, SqlPermissionRepository>();
         services.AddScoped<IRefreshTokenRepository, SqlRefreshTokenRepository>();
         services.AddScoped<IAuditLogRepository, SqlAuditLogRepository>();
+        services.AddScoped<ITwoFactorRecoveryCodeRepository, SqlTwoFactorRecoveryCodeRepository>();
         services.AddScoped<IUnitOfWork, EfUnitOfWork>();
 
         // External Service Adapters (Ports Out)
         services.AddSingleton<IPasswordHasherPort, PasswordHasherAdapter>();
         services.AddSingleton<IClockPort, SystemClockAdapter>();
+        services.AddSingleton<ITotpServicePort, TotpServiceAdapter>();
         services.AddScoped<ITokenGeneratorPort, JwtTokenGeneratorAdapter>();
 
         services.AddScoped<IamDataSeeder>();

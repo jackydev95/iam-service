@@ -77,4 +77,69 @@ public sealed class JwtTokenGeneratorAdapter : ITokenGeneratorPort
         byte[] bytes = SHA256.HashData(Encoding.UTF8.GetBytes(rawRefreshToken));
         return Convert.ToHexString(bytes);
     }
+
+    public GeneratedTwoFactorChallenge GenerateTwoFactorChallengeToken(User user)
+    {
+        if (string.IsNullOrWhiteSpace(_settings.SecretKey) || _settings.SecretKey.Length < 32)
+            throw new InvalidOperationException("Jwt:SecretKey must be configured and at least 32 characters long.");
+
+        var utcNow = _clock.UtcNow;
+        var expiresAt = utcNow.AddMinutes(5);
+
+        var claims = new Claim[]
+        {
+            new(JwtRegisteredClaimNames.Sub, user.Id.ToString()),
+            new(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString()),
+            new("token_use", "2fa_challenge")
+        };
+
+        var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_settings.SecretKey));
+        var credentials = new SigningCredentials(key, SecurityAlgorithms.HmacSha256);
+
+        var token = new JwtSecurityToken(
+            issuer: _settings.Issuer,
+            audience: $"{_settings.Audience}:2fa",
+            claims: claims,
+            notBefore: utcNow,
+            expires: expiresAt,
+            signingCredentials: credentials);
+
+        return new GeneratedTwoFactorChallenge(new JwtSecurityTokenHandler().WriteToken(token), expiresAt);
+    }
+
+    public Guid? ValidateTwoFactorChallengeToken(string token)
+    {
+        if (string.IsNullOrWhiteSpace(token) || string.IsNullOrWhiteSpace(_settings.SecretKey))
+            return null;
+
+        var handler = new JwtSecurityTokenHandler();
+        try
+        {
+            var principal = handler.ValidateToken(token, new TokenValidationParameters
+            {
+                ValidateIssuer = true,
+                ValidateAudience = true,
+                ValidateLifetime = true,
+                ValidateIssuerSigningKey = true,
+                ValidIssuer = _settings.Issuer,
+                ValidAudience = $"{_settings.Audience}:2fa",
+                IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_settings.SecretKey)),
+                ClockSkew = TimeSpan.FromSeconds(15),
+                LifetimeValidator = (_, expires, _, _) => expires.HasValue && expires.Value > _clock.UtcNow
+            }, out _);
+
+            var tokenUse = principal.FindFirst("token_use")?.Value;
+            if (!string.Equals(tokenUse, "2fa_challenge", StringComparison.Ordinal))
+                return null;
+
+            var sub = principal.FindFirst(ClaimTypes.NameIdentifier)?.Value
+                ?? principal.FindFirst(JwtRegisteredClaimNames.Sub)?.Value;
+
+            return Guid.TryParse(sub, out var userId) ? userId : null;
+        }
+        catch (SecurityTokenException)
+        {
+            return null;
+        }
+    }
 }

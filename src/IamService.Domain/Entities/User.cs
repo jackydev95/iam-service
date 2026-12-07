@@ -20,6 +20,8 @@ public sealed class User
     public int FailedLoginAttempts { get; private set; }
     public DateTime? LockedUntilUtc { get; private set; }
     public DateTime? LastLoginAtUtc { get; private set; }
+    public bool TwoFactorEnabled { get; private set; }
+    public string? TwoFactorSecretKey { get; private set; }
     public DateTime CreatedAtUtc { get; private set; }
     public DateTime UpdatedAtUtc { get; private set; }
     public IReadOnlyCollection<Role> Roles => _roles.AsReadOnly();
@@ -37,7 +39,9 @@ public sealed class User
         DateTime? lastLoginAtUtc,
         DateTime createdAtUtc,
         DateTime updatedAtUtc,
-        IEnumerable<Role>? roles = null)
+        IEnumerable<Role>? roles = null,
+        bool twoFactorEnabled = false,
+        string? twoFactorSecretKey = null)
     {
         Id = id;
         Username = username;
@@ -49,6 +53,8 @@ public sealed class User
         FailedLoginAttempts = failedLoginAttempts;
         LockedUntilUtc = lockedUntilUtc;
         LastLoginAtUtc = lastLoginAtUtc;
+        TwoFactorEnabled = twoFactorEnabled;
+        TwoFactorSecretKey = twoFactorSecretKey;
         CreatedAtUtc = createdAtUtc;
         UpdatedAtUtc = updatedAtUtc;
 
@@ -101,7 +107,9 @@ public sealed class User
         DateTime? lastLoginAtUtc,
         DateTime createdAtUtc,
         DateTime updatedAtUtc,
-        IEnumerable<Role>? roles = null)
+        IEnumerable<Role>? roles = null,
+        bool twoFactorEnabled = false,
+        string? twoFactorSecretKey = null)
     {
         return new User(
             id,
@@ -116,7 +124,9 @@ public sealed class User
             lastLoginAtUtc,
             createdAtUtc,
             updatedAtUtc,
-            roles);
+            roles,
+            twoFactorEnabled,
+            twoFactorSecretKey);
     }
 
     public bool IsCurrentlyLocked(DateTime utcNow)
@@ -200,6 +210,35 @@ public sealed class User
             throw new ValidationDomainException("New password hash is required.");
 
         PasswordHash = newPasswordHash;
+        UpdatedAtUtc = utcNow;
+    }
+
+    public void BeginTwoFactorSetup(string secretKey, DateTime utcNow)
+    {
+        if (TwoFactorEnabled)
+            throw new ConflictException("Two-factor authentication is already enabled.");
+        if (string.IsNullOrWhiteSpace(secretKey))
+            throw new ValidationDomainException("Two-factor secret key is required.");
+
+        TwoFactorSecretKey = secretKey.Trim();
+        UpdatedAtUtc = utcNow;
+    }
+
+    public void ConfirmTwoFactorSetup(DateTime utcNow)
+    {
+        if (TwoFactorEnabled)
+            throw new ConflictException("Two-factor authentication is already enabled.");
+        if (string.IsNullOrWhiteSpace(TwoFactorSecretKey))
+            throw new ValidationDomainException("Two-factor setup has not been initiated.");
+
+        TwoFactorEnabled = true;
+        UpdatedAtUtc = utcNow;
+    }
+
+    public void DisableTwoFactor(DateTime utcNow)
+    {
+        TwoFactorEnabled = false;
+        TwoFactorSecretKey = null;
         UpdatedAtUtc = utcNow;
     }
 

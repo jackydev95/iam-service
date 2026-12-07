@@ -45,5 +45,34 @@ public sealed class SecurityAdaptersTests
         Assert.Equal(generator.HashRefreshToken(pair.RefreshToken), pair.RefreshTokenHash);
         Assert.Equal(IamTestFixtures.FixedUtcNow.AddMinutes(15), pair.AccessTokenExpiresAtUtc);
         Assert.Equal(IamTestFixtures.FixedUtcNow.AddDays(7), pair.RefreshTokenExpiresAtUtc);
+
+        var challenge = generator.GenerateTwoFactorChallengeToken(user);
+        Assert.Equal(user.Id, generator.ValidateTwoFactorChallengeToken(challenge.TwoFactorToken));
+        Assert.Null(generator.ValidateTwoFactorChallengeToken(pair.AccessToken));
+    }
+
+    [Fact]
+    public void TotpService_GeneratesVerifiesAndChecksClockDrift()
+    {
+        var totp = new TotpServiceAdapter();
+        var secret = totp.GenerateSecretKey();
+        var now = IamTestFixtures.FixedUtcNow;
+
+        var code = totp.ComputeCode(secret, now);
+        Assert.Equal(6, code.Length);
+        Assert.True(totp.VerifyCode(secret, code, now));
+        Assert.True(totp.VerifyCode(secret, code, now.AddSeconds(30)));
+        Assert.False(totp.VerifyCode(secret, code, now.AddMinutes(5)));
+        Assert.False(totp.VerifyCode(secret, "000000", now.AddMinutes(5)));
+
+        var uri = totp.BuildOtpAuthUri("IamService", "alice@example.com", secret);
+        Assert.StartsWith("otpauth://totp/", uri);
+        Assert.Contains(secret, uri);
+
+        var recoveryCodes = totp.GenerateRecoveryCodes(8);
+        Assert.Equal(8, recoveryCodes.Count);
+        Assert.Equal(
+            totp.HashRecoveryCode(recoveryCodes[0]),
+            totp.HashRecoveryCode(recoveryCodes[0].Replace("-", "").ToLowerInvariant()));
     }
 }

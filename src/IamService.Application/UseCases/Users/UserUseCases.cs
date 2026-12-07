@@ -314,3 +314,47 @@ public sealed class AdminResetPasswordUseCaseImpl : IAdminResetPasswordUseCase
         await _unitOfWork.SaveChangesAsync(cancellationToken);
     }
 }
+
+public sealed class AdminResetTwoFactorUseCaseImpl : IAdminResetTwoFactorUseCase
+{
+    private readonly IUserRepository _userRepository;
+    private readonly ITwoFactorRecoveryCodeRepository _recoveryCodeRepository;
+    private readonly IRefreshTokenRepository _refreshTokenRepository;
+    private readonly IAuditLogRepository _auditLogRepository;
+    private readonly IUnitOfWork _unitOfWork;
+    private readonly IClockPort _clock;
+
+    public AdminResetTwoFactorUseCaseImpl(
+        IUserRepository userRepository,
+        ITwoFactorRecoveryCodeRepository recoveryCodeRepository,
+        IRefreshTokenRepository refreshTokenRepository,
+        IAuditLogRepository auditLogRepository,
+        IUnitOfWork unitOfWork,
+        IClockPort clock)
+    {
+        _userRepository = userRepository;
+        _recoveryCodeRepository = recoveryCodeRepository;
+        _refreshTokenRepository = refreshTokenRepository;
+        _auditLogRepository = auditLogRepository;
+        _unitOfWork = unitOfWork;
+        _clock = clock;
+    }
+
+    public async Task<UserResult> ExecuteAsync(Guid userId, Guid? actorUserId = null, string ipAddress = "unknown", CancellationToken cancellationToken = default)
+    {
+        var user = await _userRepository.GetByIdAsync(userId, cancellationToken)
+            ?? throw new EntityNotFoundException("User", userId);
+
+        var utcNow = _clock.UtcNow;
+        user.DisableTwoFactor(utcNow);
+        await _userRepository.UpdateAsync(user, cancellationToken);
+        await _recoveryCodeRepository.DeleteByUserIdAsync(user.Id, cancellationToken);
+        await _refreshTokenRepository.RevokeAllForUserAsync(user.Id, utcNow, ipAddress, cancellationToken);
+        await _auditLogRepository.AddAsync(
+            AuditLog.CreateNew(actorUserId, "Users.ResetTwoFactor", "User", $"Admin reset 2FA for user '{user.Username}' ({user.Id}).", ipAddress, true, utcNow),
+            cancellationToken);
+        await _unitOfWork.SaveChangesAsync(cancellationToken);
+
+        return IamResultMapper.ToResult(user);
+    }
+}

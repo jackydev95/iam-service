@@ -48,6 +48,41 @@ public interface IRevokeSessionUseCase
     Task ExecuteAsync(RevokeSessionCommand command, CancellationToken cancellationToken = default);
 }
 
+public interface IGetTwoFactorStatusUseCase
+{
+    Task<TwoFactorStatusResult> ExecuteAsync(Guid userId, CancellationToken cancellationToken = default);
+}
+
+public interface ISetupTwoFactorUseCase
+{
+    Task<TwoFactorSetupResult> ExecuteAsync(SetupTwoFactorCommand command, CancellationToken cancellationToken = default);
+}
+
+public interface IEnableTwoFactorUseCase
+{
+    Task<RecoveryCodesResult> ExecuteAsync(EnableTwoFactorCommand command, CancellationToken cancellationToken = default);
+}
+
+public interface IVerifyTwoFactorLoginUseCase
+{
+    Task<AuthResult> ExecuteAsync(VerifyTwoFactorLoginCommand command, CancellationToken cancellationToken = default);
+}
+
+public interface IDisableTwoFactorUseCase
+{
+    Task ExecuteAsync(DisableTwoFactorCommand command, CancellationToken cancellationToken = default);
+}
+
+public interface IRegenerateRecoveryCodesUseCase
+{
+    Task<RecoveryCodesResult> ExecuteAsync(RegenerateRecoveryCodesCommand command, CancellationToken cancellationToken = default);
+}
+
+public interface IAdminResetTwoFactorUseCase
+{
+    Task<UserResult> ExecuteAsync(Guid userId, Guid? actorUserId = null, string ipAddress = "unknown", CancellationToken cancellationToken = default);
+}
+
 public interface ICreateUserUseCase
 {
     Task<UserResult> ExecuteAsync(CreateUserCommand command, CancellationToken cancellationToken = default);

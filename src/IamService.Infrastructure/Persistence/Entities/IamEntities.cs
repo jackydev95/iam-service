@@ -12,11 +12,14 @@ public sealed class UserEntity
     public int FailedLoginAttempts { get; set; }
     public DateTime? LockedUntilUtc { get; set; }
     public DateTime? LastLoginAtUtc { get; set; }
+    public bool TwoFactorEnabled { get; set; }
+    public string? TwoFactorSecretKey { get; set; }
     public DateTime CreatedAtUtc { get; set; }
     public DateTime UpdatedAtUtc { get; set; }
 
     public ICollection<UserRoleEntity> UserRoles { get; set; } = new List<UserRoleEntity>();
     public ICollection<RefreshTokenEntity> RefreshTokens { get; set; } = new List<RefreshTokenEntity>();
+    public ICollection<TwoFactorRecoveryCodeEntity> TwoFactorRecoveryCodes { get; set; } = new List<TwoFactorRecoveryCodeEntity>();
 }
 
 public sealed class RoleEntity
@@ -87,4 +90,14 @@ public sealed class AuditLogEntity
     public string IpAddress { get; set; } = string.Empty;
     public bool Succeeded { get; set; }
     public DateTime CreatedAtUtc { get; set; }
+}
+
+public sealed class TwoFactorRecoveryCodeEntity
+{
+    public Guid Id { get; set; }
+    public Guid UserId { get; set; }
+    public UserEntity User { get; set; } = null!;
+    public string CodeHash { get; set; } = string.Empty;
+    public DateTime CreatedAtUtc { get; set; }
+    public DateTime? UsedAtUtc { get; set; }
 }

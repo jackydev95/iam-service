@@ -53,7 +53,9 @@ internal static class PersistenceMapper
             entity.LastLoginAtUtc,
             entity.CreatedAtUtc,
             entity.UpdatedAtUtc,
-            entity.UserRoles.Select(ur => ToDomain(ur.Role)));
+            entity.UserRoles.Select(ur => ToDomain(ur.Role)),
+            entity.TwoFactorEnabled,
+            entity.TwoFactorSecretKey);
 
     public static RefreshToken ToDomain(RefreshTokenEntity entity) =>
         RefreshToken.Restore(
@@ -103,5 +105,23 @@ internal static class PersistenceMapper
             IpAddress = domain.IpAddress,
             Succeeded = domain.Succeeded,
             CreatedAtUtc = domain.CreatedAtUtc
+        };
+
+    public static TwoFactorRecoveryCode ToDomain(TwoFactorRecoveryCodeEntity entity) =>
+        TwoFactorRecoveryCode.Restore(
+            entity.Id,
+            entity.UserId,
+            entity.CodeHash,
+            entity.CreatedAtUtc,
+            entity.UsedAtUtc);
+
+    public static TwoFactorRecoveryCodeEntity ToEntity(TwoFactorRecoveryCode domain) =>
+        new()
+        {
+            Id = domain.Id,
+            UserId = domain.UserId,
+            CodeHash = domain.CodeHash,
+            CreatedAtUtc = domain.CreatedAtUtc,
+            UsedAtUtc = domain.UsedAtUtc
         };
 }
