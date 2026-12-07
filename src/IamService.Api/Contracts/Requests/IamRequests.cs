@@ -24,6 +24,14 @@ public sealed record ChangePasswordRequest(
     [Required] string CurrentPassword,
     [Required, MinLength(8), MaxLength(128)] string NewPassword);
 
+public sealed record UpdateOwnProfileRequest(
+    [Required, EmailAddress, MaxLength(256)] string Email,
+    [MaxLength(100)] string FirstName,
+    [MaxLength(100)] string LastName);
+
+public sealed record AdminResetPasswordRequest(
+    [Required, MinLength(8), MaxLength(128)] string NewPassword);
+
 public sealed record CreateUserRequest(
     [Required, MinLength(3), MaxLength(64)] string Username,
     [Required, EmailAddress, MaxLength(256)] string Email,

@@ -14,6 +14,15 @@ public sealed class SqlRefreshTokenRepository : IRefreshTokenRepository
         _dbContext = dbContext;
     }
 
+    public async Task<RefreshToken?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)
+    {
+        var entity = await _dbContext.RefreshTokens
+            .AsNoTracking()
+            .FirstOrDefaultAsync(rt => rt.Id == id, cancellationToken);
+
+        return entity is null ? null : PersistenceMapper.ToDomain(entity);
+    }
+
     public async Task<RefreshToken?> GetByTokenHashAsync(string tokenHash, CancellationToken cancellationToken = default)
     {
         var entity = await _dbContext.RefreshTokens

@@ -41,7 +41,9 @@ public sealed class PermissionsController : ControllerBase
         [FromBody] CreatePermissionRequest request,
         CancellationToken cancellationToken)
     {
-        var result = await _createPermissionUseCase.ExecuteAsync(ApiMapper.ToCommand(request), cancellationToken);
+        var result = await _createPermissionUseCase.ExecuteAsync(
+            ApiMapper.ToCommand(request, this.GetCurrentUserId(), this.GetClientIp()),
+            cancellationToken);
         var response = ApiMapper.ToResponse(result);
         return Created($"/api/v1/permissions/{response.Id}", response);
     }

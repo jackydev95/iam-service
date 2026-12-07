@@ -38,6 +38,12 @@ public sealed record AuthResponse(
     DateTime RefreshTokenExpiresAtUtc,
     UserResponse User);
 
+public sealed record SessionResponse(
+    Guid Id,
+    DateTime CreatedAtUtc,
+    DateTime ExpiresAtUtc,
+    string CreatedByIp);
+
 public sealed record AuditLogResponse(
     Guid Id,
     Guid? UserId,

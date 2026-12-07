@@ -63,7 +63,9 @@ public sealed class RolesController : ControllerBase
         [FromBody] CreateRoleRequest request,
         CancellationToken cancellationToken)
     {
-        var result = await _createRoleUseCase.ExecuteAsync(ApiMapper.ToCommand(request), cancellationToken);
+        var result = await _createRoleUseCase.ExecuteAsync(
+            ApiMapper.ToCommand(request, this.GetCurrentUserId(), this.GetClientIp()),
+            cancellationToken);
         var response = ApiMapper.ToResponse(result);
         return CreatedAtAction(nameof(GetById), new { id = response.Id }, response);
     }
@@ -78,7 +80,9 @@ public sealed class RolesController : ControllerBase
         [FromBody] UpdateRoleRequest request,
         CancellationToken cancellationToken)
     {
-        var result = await _updateRoleUseCase.ExecuteAsync(ApiMapper.ToCommand(id, request), cancellationToken);
+        var result = await _updateRoleUseCase.ExecuteAsync(
+            ApiMapper.ToCommand(id, request, this.GetCurrentUserId(), this.GetClientIp()),
+            cancellationToken);
         return Ok(ApiMapper.ToResponse(result));
     }
 
@@ -89,7 +93,7 @@ public sealed class RolesController : ControllerBase
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     public async Task<IActionResult> Delete(Guid id, CancellationToken cancellationToken)
     {
-        await _deleteRoleUseCase.ExecuteAsync(id, cancellationToken);
+        await _deleteRoleUseCase.ExecuteAsync(id, this.GetCurrentUserId(), this.GetClientIp(), cancellationToken);
         return NoContent();
     }
 
@@ -103,7 +107,9 @@ public sealed class RolesController : ControllerBase
         [FromBody] AssignPermissionsRequest request,
         CancellationToken cancellationToken)
     {
-        var result = await _assignPermissionsUseCase.ExecuteAsync(ApiMapper.ToCommand(id, request), cancellationToken);
+        var result = await _assignPermissionsUseCase.ExecuteAsync(
+            ApiMapper.ToCommand(id, request, this.GetCurrentUserId(), this.GetClientIp()),
+            cancellationToken);
         return Ok(ApiMapper.ToResponse(result));
     }
 }

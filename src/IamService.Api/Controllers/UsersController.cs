@@ -19,6 +19,8 @@ public sealed class UsersController : ControllerBase
     private readonly IUpdateUserUseCase _updateUserUseCase;
     private readonly IDeleteUserUseCase _deleteUserUseCase;
     private readonly IAssignRolesToUserUseCase _assignRolesUseCase;
+    private readonly IUnlockUserUseCase _unlockUserUseCase;
+    private readonly IAdminResetPasswordUseCase _adminResetPasswordUseCase;
 
     public UsersController(
         ICreateUserUseCase createUserUseCase,
@@ -26,7 +28,9 @@ public sealed class UsersController : ControllerBase
         IListUsersUseCase listUsersUseCase,
         IUpdateUserUseCase updateUserUseCase,
         IDeleteUserUseCase deleteUserUseCase,
-        IAssignRolesToUserUseCase assignRolesUseCase)
+        IAssignRolesToUserUseCase assignRolesUseCase,
+        IUnlockUserUseCase unlockUserUseCase,
+        IAdminResetPasswordUseCase adminResetPasswordUseCase)
     {
         _createUserUseCase = createUserUseCase;
         _getUserUseCase = getUserUseCase;
@@ -34,6 +38,8 @@ public sealed class UsersController : ControllerBase
         _updateUserUseCase = updateUserUseCase;
         _deleteUserUseCase = deleteUserUseCase;
         _assignRolesUseCase = assignRolesUseCase;
+        _unlockUserUseCase = unlockUserUseCase;
+        _adminResetPasswordUseCase = adminResetPasswordUseCase;
     }
 
     [HttpGet]
@@ -68,7 +74,9 @@ public sealed class UsersController : ControllerBase
         [FromBody] CreateUserRequest request,
         CancellationToken cancellationToken)
     {
-        var result = await _createUserUseCase.ExecuteAsync(ApiMapper.ToCommand(request), cancellationToken);
+        var result = await _createUserUseCase.ExecuteAsync(
+            ApiMapper.ToCommand(request, this.GetCurrentUserId(), this.GetClientIp()),
+            cancellationToken);
         var response = ApiMapper.ToResponse(result);
         return CreatedAtAction(nameof(GetById), new { id = response.Id }, response);
     }
@@ -83,7 +91,9 @@ public sealed class UsersController : ControllerBase
         [FromBody] UpdateUserRequest request,
         CancellationToken cancellationToken)
     {
-        var result = await _updateUserUseCase.ExecuteAsync(ApiMapper.ToCommand(id, request), cancellationToken);
+        var result = await _updateUserUseCase.ExecuteAsync(
+            ApiMapper.ToCommand(id, request, this.GetCurrentUserId(), this.GetClientIp()),
+            cancellationToken);
         return Ok(ApiMapper.ToResponse(result));
     }
 
@@ -93,7 +103,7 @@ public sealed class UsersController : ControllerBase
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     public async Task<IActionResult> Delete(Guid id, CancellationToken cancellationToken)
     {
-        await _deleteUserUseCase.ExecuteAsync(id, cancellationToken);
+        await _deleteUserUseCase.ExecuteAsync(id, this.GetCurrentUserId(), this.GetClientIp(), cancellationToken);
         return NoContent();
     }
 
@@ -107,7 +117,39 @@ public sealed class UsersController : ControllerBase
         [FromBody] AssignRolesRequest request,
         CancellationToken cancellationToken)
     {
-        var result = await _assignRolesUseCase.ExecuteAsync(ApiMapper.ToCommand(id, request), cancellationToken);
+        var result = await _assignRolesUseCase.ExecuteAsync(
+            ApiMapper.ToCommand(id, request, this.GetCurrentUserId(), this.GetClientIp()),
+            cancellationToken);
         return Ok(ApiMapper.ToResponse(result));
+    }
+
+    [HttpPost("{id:guid}/unlock")]
+    [RequirePermission("users:write")]
+    [ProducesResponseType(typeof(UserResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<UserResponse>> Unlock(Guid id, CancellationToken cancellationToken)
+    {
+        var result = await _unlockUserUseCase.ExecuteAsync(
+            id,
+            this.GetCurrentUserId(),
+            this.GetClientIp(),
+            cancellationToken);
+        return Ok(ApiMapper.ToResponse(result));
+    }
+
+    [HttpPost("{id:guid}/reset-password")]
+    [RequirePermission("users:write")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> ResetPassword(
+        Guid id,
+        [FromBody] AdminResetPasswordRequest request,
+        CancellationToken cancellationToken)
+    {
+        await _adminResetPasswordUseCase.ExecuteAsync(
+            ApiMapper.ToCommand(id, request, this.GetCurrentUserId(), this.GetClientIp()),
+            cancellationToken);
+        return NoContent();
     }
 }

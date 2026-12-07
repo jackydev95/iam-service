@@ -14,6 +14,7 @@ public sealed class CreateUserUseCaseImpl : ICreateUserUseCase
 {
     private readonly IUserRepository _userRepository;
     private readonly IRoleRepository _roleRepository;
+    private readonly IAuditLogRepository _auditLogRepository;
     private readonly IUnitOfWork _unitOfWork;
     private readonly IPasswordHasherPort _passwordHasher;
     private readonly IClockPort _clock;
@@ -21,12 +22,14 @@ public sealed class CreateUserUseCaseImpl : ICreateUserUseCase
     public CreateUserUseCaseImpl(
         IUserRepository userRepository,
         IRoleRepository roleRepository,
+        IAuditLogRepository auditLogRepository,
         IUnitOfWork unitOfWork,
         IPasswordHasherPort passwordHasher,
         IClockPort clock)
     {
         _userRepository = userRepository;
         _roleRepository = roleRepository;
+        _auditLogRepository = auditLogRepository;
         _unitOfWork = unitOfWork;
         _passwordHasher = passwordHasher;
         _clock = clock;
@@ -62,6 +65,9 @@ public sealed class CreateUserUseCaseImpl : ICreateUserUseCase
         }
 
         await _userRepository.AddAsync(user, cancellationToken);
+        await _auditLogRepository.AddAsync(
+            AuditLog.CreateNew(command.ActorUserId, "Users.Create", "User", $"Created user '{user.Username}' ({user.Id}).", command.IpAddress, true, utcNow),
+            cancellationToken);
         await _unitOfWork.SaveChangesAsync(cancellationToken);
 
         return IamResultMapper.ToResult(user);
@@ -110,12 +116,18 @@ public sealed class ListUsersUseCaseImpl : IListUsersUseCase
 public sealed class UpdateUserUseCaseImpl : IUpdateUserUseCase
 {
     private readonly IUserRepository _userRepository;
+    private readonly IAuditLogRepository _auditLogRepository;
     private readonly IUnitOfWork _unitOfWork;
     private readonly IClockPort _clock;
 
-    public UpdateUserUseCaseImpl(IUserRepository userRepository, IUnitOfWork unitOfWork, IClockPort clock)
+    public UpdateUserUseCaseImpl(
+        IUserRepository userRepository,
+        IAuditLogRepository auditLogRepository,
+        IUnitOfWork unitOfWork,
+        IClockPort clock)
     {
         _userRepository = userRepository;
+        _auditLogRepository = auditLogRepository;
         _unitOfWork = unitOfWork;
         _clock = clock;
     }
@@ -132,8 +144,12 @@ public sealed class UpdateUserUseCaseImpl : IUpdateUserUseCase
             throw new ConflictException($"Email '{command.Email}' is already in use.");
         }
 
-        user.UpdateProfile(normalizedEmail, command.FirstName, command.LastName, command.Status, _clock.UtcNow);
+        var utcNow = _clock.UtcNow;
+        user.UpdateProfile(normalizedEmail, command.FirstName, command.LastName, command.Status, utcNow);
         await _userRepository.UpdateAsync(user, cancellationToken);
+        await _auditLogRepository.AddAsync(
+            AuditLog.CreateNew(command.ActorUserId, "Users.Update", "User", $"Updated user '{user.Username}' ({user.Id}), status={user.Status}.", command.IpAddress, true, utcNow),
+            cancellationToken);
         await _unitOfWork.SaveChangesAsync(cancellationToken);
 
         return IamResultMapper.ToResult(user);
@@ -143,20 +159,31 @@ public sealed class UpdateUserUseCaseImpl : IUpdateUserUseCase
 public sealed class DeleteUserUseCaseImpl : IDeleteUserUseCase
 {
     private readonly IUserRepository _userRepository;
+    private readonly IAuditLogRepository _auditLogRepository;
     private readonly IUnitOfWork _unitOfWork;
+    private readonly IClockPort _clock;
 
-    public DeleteUserUseCaseImpl(IUserRepository userRepository, IUnitOfWork unitOfWork)
+    public DeleteUserUseCaseImpl(
+        IUserRepository userRepository,
+        IAuditLogRepository auditLogRepository,
+        IUnitOfWork unitOfWork,
+        IClockPort clock)
     {
         _userRepository = userRepository;
+        _auditLogRepository = auditLogRepository;
         _unitOfWork = unitOfWork;
+        _clock = clock;
     }
 
-    public async Task ExecuteAsync(Guid userId, CancellationToken cancellationToken = default)
+    public async Task ExecuteAsync(Guid userId, Guid? actorUserId = null, string ipAddress = "unknown", CancellationToken cancellationToken = default)
     {
         var user = await _userRepository.GetByIdAsync(userId, cancellationToken)
             ?? throw new EntityNotFoundException("User", userId);
 
         await _userRepository.DeleteAsync(user, cancellationToken);
+        await _auditLogRepository.AddAsync(
+            AuditLog.CreateNew(actorUserId, "Users.Delete", "User", $"Deleted user '{user.Username}' ({user.Id}).", ipAddress, true, _clock.UtcNow),
+            cancellationToken);
         await _unitOfWork.SaveChangesAsync(cancellationToken);
     }
 }
@@ -165,17 +192,20 @@ public sealed class AssignRolesToUserUseCaseImpl : IAssignRolesToUserUseCase
 {
     private readonly IUserRepository _userRepository;
     private readonly IRoleRepository _roleRepository;
+    private readonly IAuditLogRepository _auditLogRepository;
     private readonly IUnitOfWork _unitOfWork;
     private readonly IClockPort _clock;
 
     public AssignRolesToUserUseCaseImpl(
         IUserRepository userRepository,
         IRoleRepository roleRepository,
+        IAuditLogRepository auditLogRepository,
         IUnitOfWork unitOfWork,
         IClockPort clock)
     {
         _userRepository = userRepository;
         _roleRepository = roleRepository;
+        _auditLogRepository = auditLogRepository;
         _unitOfWork = unitOfWork;
         _clock = clock;
     }
@@ -193,10 +223,94 @@ public sealed class AssignRolesToUserUseCaseImpl : IAssignRolesToUserUseCase
         if (roles.Count != distinctRoleIds.Length)
             throw new ValidationDomainException("One or more specified role IDs do not exist.");
 
-        user.ReplaceRoles(roles, _clock.UtcNow);
+        var utcNow = _clock.UtcNow;
+        user.ReplaceRoles(roles, utcNow);
         await _userRepository.UpdateAsync(user, cancellationToken);
+        await _auditLogRepository.AddAsync(
+            AuditLog.CreateNew(command.ActorUserId, "Users.AssignRoles", "User", $"Assigned roles [{string.Join(", ", roles.Select(r => r.Name))}] to user '{user.Username}'.", command.IpAddress, true, utcNow),
+            cancellationToken);
         await _unitOfWork.SaveChangesAsync(cancellationToken);
 
         return IamResultMapper.ToResult(user);
+    }
+}
+
+public sealed class UnlockUserUseCaseImpl : IUnlockUserUseCase
+{
+    private readonly IUserRepository _userRepository;
+    private readonly IAuditLogRepository _auditLogRepository;
+    private readonly IUnitOfWork _unitOfWork;
+    private readonly IClockPort _clock;
+
+    public UnlockUserUseCaseImpl(
+        IUserRepository userRepository,
+        IAuditLogRepository auditLogRepository,
+        IUnitOfWork unitOfWork,
+        IClockPort clock)
+    {
+        _userRepository = userRepository;
+        _auditLogRepository = auditLogRepository;
+        _unitOfWork = unitOfWork;
+        _clock = clock;
+    }
+
+    public async Task<UserResult> ExecuteAsync(Guid userId, Guid? actorUserId = null, string ipAddress = "unknown", CancellationToken cancellationToken = default)
+    {
+        var user = await _userRepository.GetByIdAsync(userId, cancellationToken)
+            ?? throw new EntityNotFoundException("User", userId);
+
+        var utcNow = _clock.UtcNow;
+        user.Unlock(utcNow);
+        await _userRepository.UpdateAsync(user, cancellationToken);
+        await _auditLogRepository.AddAsync(
+            AuditLog.CreateNew(actorUserId, "Users.Unlock", "User", $"Unlocked user '{user.Username}' ({user.Id}).", ipAddress, true, utcNow),
+            cancellationToken);
+        await _unitOfWork.SaveChangesAsync(cancellationToken);
+
+        return IamResultMapper.ToResult(user);
+    }
+}
+
+public sealed class AdminResetPasswordUseCaseImpl : IAdminResetPasswordUseCase
+{
+    private readonly IUserRepository _userRepository;
+    private readonly IRefreshTokenRepository _refreshTokenRepository;
+    private readonly IAuditLogRepository _auditLogRepository;
+    private readonly IUnitOfWork _unitOfWork;
+    private readonly IPasswordHasherPort _passwordHasher;
+    private readonly IClockPort _clock;
+
+    public AdminResetPasswordUseCaseImpl(
+        IUserRepository userRepository,
+        IRefreshTokenRepository refreshTokenRepository,
+        IAuditLogRepository auditLogRepository,
+        IUnitOfWork unitOfWork,
+        IPasswordHasherPort passwordHasher,
+        IClockPort clock)
+    {
+        _userRepository = userRepository;
+        _refreshTokenRepository = refreshTokenRepository;
+        _auditLogRepository = auditLogRepository;
+        _unitOfWork = unitOfWork;
+        _passwordHasher = passwordHasher;
+        _clock = clock;
+    }
+
+    public async Task ExecuteAsync(AdminResetPasswordCommand command, CancellationToken cancellationToken = default)
+    {
+        PasswordPolicy.EnsureStrong(command.NewPassword);
+
+        var user = await _userRepository.GetByIdAsync(command.UserId, cancellationToken)
+            ?? throw new EntityNotFoundException("User", command.UserId);
+
+        var utcNow = _clock.UtcNow;
+        user.ChangePassword(_passwordHasher.Hash(command.NewPassword), utcNow);
+
+        await _userRepository.UpdateAsync(user, cancellationToken);
+        await _refreshTokenRepository.RevokeAllForUserAsync(user.Id, utcNow, command.IpAddress, cancellationToken);
+        await _auditLogRepository.AddAsync(
+            AuditLog.CreateNew(command.ActorUserId, "Users.ResetPassword", "User", $"Admin reset password for user '{user.Username}' ({user.Id}).", command.IpAddress, true, utcNow),
+            cancellationToken);
+        await _unitOfWork.SaveChangesAsync(cancellationToken);
     }
 }

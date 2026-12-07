@@ -29,42 +29,78 @@ public sealed record ChangePasswordCommand(
     string NewPassword,
     string IpAddress);
 
+public sealed record UpdateOwnProfileCommand(
+    Guid UserId,
+    string Email,
+    string FirstName,
+    string LastName,
+    string IpAddress);
+
+public sealed record LogoutAllCommand(
+    Guid UserId,
+    string IpAddress);
+
+public sealed record RevokeSessionCommand(
+    Guid UserId,
+    Guid SessionId,
+    string IpAddress);
+
 public sealed record CreateUserCommand(
     string Username,
     string Email,
     string Password,
     string FirstName,
     string LastName,
-    IReadOnlyCollection<Guid> RoleIds);
+    IReadOnlyCollection<Guid> RoleIds,
+    Guid? ActorUserId = null,
+    string IpAddress = "unknown");
 
 public sealed record UpdateUserCommand(
     Guid UserId,
     string Email,
     string FirstName,
     string LastName,
-    UserStatus Status);
+    UserStatus Status,
+    Guid? ActorUserId = null,
+    string IpAddress = "unknown");
 
 public sealed record AssignRolesCommand(
     Guid UserId,
-    IReadOnlyCollection<Guid> RoleIds);
+    IReadOnlyCollection<Guid> RoleIds,
+    Guid? ActorUserId = null,
+    string IpAddress = "unknown");
+
+public sealed record AdminResetPasswordCommand(
+    Guid UserId,
+    string NewPassword,
+    Guid? ActorUserId = null,
+    string IpAddress = "unknown");
 
 public sealed record CreateRoleCommand(
     string Name,
     string Description,
-    IReadOnlyCollection<Guid> PermissionIds);
+    IReadOnlyCollection<Guid> PermissionIds,
+    Guid? ActorUserId = null,
+    string IpAddress = "unknown");
 
 public sealed record UpdateRoleCommand(
     Guid RoleId,
     string Name,
-    string Description);
+    string Description,
+    Guid? ActorUserId = null,
+    string IpAddress = "unknown");
 
 public sealed record AssignPermissionsCommand(
     Guid RoleId,
-    IReadOnlyCollection<Guid> PermissionIds);
+    IReadOnlyCollection<Guid> PermissionIds,
+    Guid? ActorUserId = null,
+    string IpAddress = "unknown");
 
 public sealed record CreatePermissionCommand(
     string Code,
     string Name,
     string Description,
     string Resource,
-    string Action);
+    string Action,
+    Guid? ActorUserId = null,
+    string IpAddress = "unknown");

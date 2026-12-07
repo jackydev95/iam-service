@@ -120,4 +120,23 @@ public sealed class AuthUseCasesTests
             r => r.RevokeAllForUserAsync(userId, IamTestFixtures.FixedUtcNow, "10.0.0.1", It.IsAny<CancellationToken>()),
             Times.Once);
     }
+
+    [Fact]
+    public async Task RevokeSession_WhenOwnedByAnotherUser_ThrowsUnauthorized()
+    {
+        var ownerId = Guid.NewGuid();
+        var otherUserId = Guid.NewGuid();
+        var token = RefreshToken.CreateNew(ownerId, "hash-1", IamTestFixtures.FixedUtcNow.AddDays(5), IamTestFixtures.FixedUtcNow, "127.0.0.1");
+
+        _refreshTokenRepo.Setup(r => r.GetByIdAsync(token.Id, It.IsAny<CancellationToken>())).ReturnsAsync(token);
+
+        var useCase = new RevokeSessionUseCaseImpl(
+            _refreshTokenRepo.Object,
+            _auditLogRepo.Object,
+            _unitOfWork.Object,
+            _clock.Object);
+
+        await Assert.ThrowsAsync<UnauthorizedDomainException>(() =>
+            useCase.ExecuteAsync(new RevokeSessionCommand(otherUserId, token.Id, "127.0.0.1")));
+    }
 }

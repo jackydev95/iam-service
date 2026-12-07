@@ -163,18 +163,34 @@ public sealed class User
 
     public void UpdateProfile(string email, string firstName, string lastName, UserStatus status, DateTime utcNow)
     {
-        if (string.IsNullOrWhiteSpace(email) || !email.Contains('@'))
-            throw new ValidationDomainException("A valid email address is required.");
-
-        Email = email.Trim().ToLowerInvariant();
-        FirstName = firstName?.Trim() ?? string.Empty;
-        LastName = lastName?.Trim() ?? string.Empty;
+        UpdateOwnProfile(email, firstName, lastName, utcNow);
         Status = status;
         if (status == UserStatus.Active)
         {
             FailedLoginAttempts = 0;
             LockedUntilUtc = null;
         }
+    }
+
+    public void UpdateOwnProfile(string email, string firstName, string lastName, DateTime utcNow)
+    {
+        if (string.IsNullOrWhiteSpace(email) || !email.Contains('@'))
+            throw new ValidationDomainException("A valid email address is required.");
+
+        Email = email.Trim().ToLowerInvariant();
+        FirstName = firstName?.Trim() ?? string.Empty;
+        LastName = lastName?.Trim() ?? string.Empty;
+        UpdatedAtUtc = utcNow;
+    }
+
+    public void Unlock(DateTime utcNow)
+    {
+        if (Status == UserStatus.Locked)
+        {
+            Status = UserStatus.Active;
+        }
+        FailedLoginAttempts = 0;
+        LockedUntilUtc = null;
         UpdatedAtUtc = utcNow;
     }
 

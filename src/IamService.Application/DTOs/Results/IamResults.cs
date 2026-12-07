@@ -40,6 +40,12 @@ public sealed record AuthResult(
     DateTime RefreshTokenExpiresAtUtc,
     UserResult User);
 
+public sealed record SessionResult(
+    Guid Id,
+    DateTime CreatedAtUtc,
+    DateTime ExpiresAtUtc,
+    string CreatedByIp);
+
 public sealed record AuditLogResult(
     Guid Id,
     Guid? UserId,

@@ -13,17 +13,20 @@ public sealed class CreateRoleUseCaseImpl : ICreateRoleUseCase
 {
     private readonly IRoleRepository _roleRepository;
     private readonly IPermissionRepository _permissionRepository;
+    private readonly IAuditLogRepository _auditLogRepository;
     private readonly IUnitOfWork _unitOfWork;
     private readonly IClockPort _clock;
 
     public CreateRoleUseCaseImpl(
         IRoleRepository roleRepository,
         IPermissionRepository permissionRepository,
+        IAuditLogRepository auditLogRepository,
         IUnitOfWork unitOfWork,
         IClockPort clock)
     {
         _roleRepository = roleRepository;
         _permissionRepository = permissionRepository;
+        _auditLogRepository = auditLogRepository;
         _unitOfWork = unitOfWork;
         _clock = clock;
     }
@@ -47,6 +50,9 @@ public sealed class CreateRoleUseCaseImpl : ICreateRoleUseCase
         }
 
         await _roleRepository.AddAsync(role, cancellationToken);
+        await _auditLogRepository.AddAsync(
+            AuditLog.CreateNew(command.ActorUserId, "Roles.Create", "Role", $"Created role '{role.Name}' ({role.Id}).", command.IpAddress, true, utcNow),
+            cancellationToken);
         await _unitOfWork.SaveChangesAsync(cancellationToken);
 
         return IamResultMapper.ToResult(role);
@@ -90,12 +96,18 @@ public sealed class ListRolesUseCaseImpl : IListRolesUseCase
 public sealed class UpdateRoleUseCaseImpl : IUpdateRoleUseCase
 {
     private readonly IRoleRepository _roleRepository;
+    private readonly IAuditLogRepository _auditLogRepository;
     private readonly IUnitOfWork _unitOfWork;
     private readonly IClockPort _clock;
 
-    public UpdateRoleUseCaseImpl(IRoleRepository roleRepository, IUnitOfWork unitOfWork, IClockPort clock)
+    public UpdateRoleUseCaseImpl(
+        IRoleRepository roleRepository,
+        IAuditLogRepository auditLogRepository,
+        IUnitOfWork unitOfWork,
+        IClockPort clock)
     {
         _roleRepository = roleRepository;
+        _auditLogRepository = auditLogRepository;
         _unitOfWork = unitOfWork;
         _clock = clock;
     }
@@ -111,8 +123,12 @@ public sealed class UpdateRoleUseCaseImpl : IUpdateRoleUseCase
             throw new ConflictException($"Role '{command.Name}' already exists.");
         }
 
-        role.Update(command.Name, command.Description, _clock.UtcNow);
+        var utcNow = _clock.UtcNow;
+        role.Update(command.Name, command.Description, utcNow);
         await _roleRepository.UpdateAsync(role, cancellationToken);
+        await _auditLogRepository.AddAsync(
+            AuditLog.CreateNew(command.ActorUserId, "Roles.Update", "Role", $"Updated role '{role.Name}' ({role.Id}).", command.IpAddress, true, utcNow),
+            cancellationToken);
         await _unitOfWork.SaveChangesAsync(cancellationToken);
 
         return IamResultMapper.ToResult(role);
@@ -122,15 +138,23 @@ public sealed class UpdateRoleUseCaseImpl : IUpdateRoleUseCase
 public sealed class DeleteRoleUseCaseImpl : IDeleteRoleUseCase
 {
     private readonly IRoleRepository _roleRepository;
+    private readonly IAuditLogRepository _auditLogRepository;
     private readonly IUnitOfWork _unitOfWork;
+    private readonly IClockPort _clock;
 
-    public DeleteRoleUseCaseImpl(IRoleRepository roleRepository, IUnitOfWork unitOfWork)
+    public DeleteRoleUseCaseImpl(
+        IRoleRepository roleRepository,
+        IAuditLogRepository auditLogRepository,
+        IUnitOfWork unitOfWork,
+        IClockPort clock)
     {
         _roleRepository = roleRepository;
+        _auditLogRepository = auditLogRepository;
         _unitOfWork = unitOfWork;
+        _clock = clock;
     }
 
-    public async Task ExecuteAsync(Guid roleId, CancellationToken cancellationToken = default)
+    public async Task ExecuteAsync(Guid roleId, Guid? actorUserId = null, string ipAddress = "unknown", CancellationToken cancellationToken = default)
     {
         var role = await _roleRepository.GetByIdAsync(roleId, cancellationToken)
             ?? throw new EntityNotFoundException("Role", roleId);
@@ -139,6 +163,9 @@ public sealed class DeleteRoleUseCaseImpl : IDeleteRoleUseCase
             throw new ValidationDomainException("System roles cannot be deleted.");
 
         await _roleRepository.DeleteAsync(role, cancellationToken);
+        await _auditLogRepository.AddAsync(
+            AuditLog.CreateNew(actorUserId, "Roles.Delete", "Role", $"Deleted role '{role.Name}' ({role.Id}).", ipAddress, true, _clock.UtcNow),
+            cancellationToken);
         await _unitOfWork.SaveChangesAsync(cancellationToken);
     }
 }
@@ -147,17 +174,20 @@ public sealed class AssignPermissionsToRoleUseCaseImpl : IAssignPermissionsToRol
 {
     private readonly IRoleRepository _roleRepository;
     private readonly IPermissionRepository _permissionRepository;
+    private readonly IAuditLogRepository _auditLogRepository;
     private readonly IUnitOfWork _unitOfWork;
     private readonly IClockPort _clock;
 
     public AssignPermissionsToRoleUseCaseImpl(
         IRoleRepository roleRepository,
         IPermissionRepository permissionRepository,
+        IAuditLogRepository auditLogRepository,
         IUnitOfWork unitOfWork,
         IClockPort clock)
     {
         _roleRepository = roleRepository;
         _permissionRepository = permissionRepository;
+        _auditLogRepository = auditLogRepository;
         _unitOfWork = unitOfWork;
         _clock = clock;
     }
@@ -175,8 +205,12 @@ public sealed class AssignPermissionsToRoleUseCaseImpl : IAssignPermissionsToRol
         if (permissions.Count != distinctIds.Length)
             throw new ValidationDomainException("One or more specified permission IDs do not exist.");
 
-        role.ReplacePermissions(permissions, _clock.UtcNow);
+        var utcNow = _clock.UtcNow;
+        role.ReplacePermissions(permissions, utcNow);
         await _roleRepository.UpdateAsync(role, cancellationToken);
+        await _auditLogRepository.AddAsync(
+            AuditLog.CreateNew(command.ActorUserId, "Roles.AssignPermissions", "Role", $"Assigned {permissions.Count} permissions to role '{role.Name}'.", command.IpAddress, true, utcNow),
+            cancellationToken);
         await _unitOfWork.SaveChangesAsync(cancellationToken);
 
         return IamResultMapper.ToResult(role);

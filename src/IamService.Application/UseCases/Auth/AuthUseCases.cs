@@ -345,3 +345,137 @@ public sealed class ChangePasswordUseCaseImpl : IChangePasswordUseCase
         await _unitOfWork.SaveChangesAsync(cancellationToken);
     }
 }
+
+public sealed class UpdateOwnProfileUseCaseImpl : IUpdateOwnProfileUseCase
+{
+    private readonly IUserRepository _userRepository;
+    private readonly IAuditLogRepository _auditLogRepository;
+    private readonly IUnitOfWork _unitOfWork;
+    private readonly IClockPort _clock;
+
+    public UpdateOwnProfileUseCaseImpl(
+        IUserRepository userRepository,
+        IAuditLogRepository auditLogRepository,
+        IUnitOfWork unitOfWork,
+        IClockPort clock)
+    {
+        _userRepository = userRepository;
+        _auditLogRepository = auditLogRepository;
+        _unitOfWork = unitOfWork;
+        _clock = clock;
+    }
+
+    public async Task<UserResult> ExecuteAsync(UpdateOwnProfileCommand command, CancellationToken cancellationToken = default)
+    {
+        var user = await _userRepository.GetByIdAsync(command.UserId, cancellationToken)
+            ?? throw new EntityNotFoundException("User", command.UserId);
+
+        var normalizedEmail = command.Email.Trim().ToLowerInvariant();
+        if (!string.Equals(user.Email, normalizedEmail, StringComparison.OrdinalIgnoreCase)
+            && await _userRepository.ExistsByEmailAsync(normalizedEmail, cancellationToken))
+        {
+            throw new ConflictException($"Email '{command.Email}' is already in use.");
+        }
+
+        var utcNow = _clock.UtcNow;
+        user.UpdateOwnProfile(normalizedEmail, command.FirstName, command.LastName, utcNow);
+        await _userRepository.UpdateAsync(user, cancellationToken);
+        await _auditLogRepository.AddAsync(
+            AuditLog.CreateNew(user.Id, "Auth.UpdateProfile", "User", "User updated own profile.", command.IpAddress, true, utcNow),
+            cancellationToken);
+        await _unitOfWork.SaveChangesAsync(cancellationToken);
+
+        return IamResultMapper.ToResult(user);
+    }
+}
+
+public sealed class LogoutAllUseCaseImpl : ILogoutAllUseCase
+{
+    private readonly IRefreshTokenRepository _refreshTokenRepository;
+    private readonly IAuditLogRepository _auditLogRepository;
+    private readonly IUnitOfWork _unitOfWork;
+    private readonly IClockPort _clock;
+
+    public LogoutAllUseCaseImpl(
+        IRefreshTokenRepository refreshTokenRepository,
+        IAuditLogRepository auditLogRepository,
+        IUnitOfWork unitOfWork,
+        IClockPort clock)
+    {
+        _refreshTokenRepository = refreshTokenRepository;
+        _auditLogRepository = auditLogRepository;
+        _unitOfWork = unitOfWork;
+        _clock = clock;
+    }
+
+    public async Task ExecuteAsync(LogoutAllCommand command, CancellationToken cancellationToken = default)
+    {
+        var utcNow = _clock.UtcNow;
+        await _refreshTokenRepository.RevokeAllForUserAsync(command.UserId, utcNow, command.IpAddress, cancellationToken);
+        await _auditLogRepository.AddAsync(
+            AuditLog.CreateNew(command.UserId, "Auth.LogoutAll", "RefreshToken", "Revoked all active sessions for user.", command.IpAddress, true, utcNow),
+            cancellationToken);
+        await _unitOfWork.SaveChangesAsync(cancellationToken);
+    }
+}
+
+public sealed class ListSessionsUseCaseImpl : IListSessionsUseCase
+{
+    private readonly IRefreshTokenRepository _refreshTokenRepository;
+    private readonly IClockPort _clock;
+
+    public ListSessionsUseCaseImpl(IRefreshTokenRepository refreshTokenRepository, IClockPort clock)
+    {
+        _refreshTokenRepository = refreshTokenRepository;
+        _clock = clock;
+    }
+
+    public async Task<IReadOnlyList<SessionResult>> ExecuteAsync(Guid userId, CancellationToken cancellationToken = default)
+    {
+        var tokens = await _refreshTokenRepository.GetActiveByUserIdAsync(userId, _clock.UtcNow, cancellationToken);
+        return tokens
+            .OrderByDescending(t => t.CreatedAtUtc)
+            .Select(IamResultMapper.ToResult)
+            .ToArray();
+    }
+}
+
+public sealed class RevokeSessionUseCaseImpl : IRevokeSessionUseCase
+{
+    private readonly IRefreshTokenRepository _refreshTokenRepository;
+    private readonly IAuditLogRepository _auditLogRepository;
+    private readonly IUnitOfWork _unitOfWork;
+    private readonly IClockPort _clock;
+
+    public RevokeSessionUseCaseImpl(
+        IRefreshTokenRepository refreshTokenRepository,
+        IAuditLogRepository auditLogRepository,
+        IUnitOfWork unitOfWork,
+        IClockPort clock)
+    {
+        _refreshTokenRepository = refreshTokenRepository;
+        _auditLogRepository = auditLogRepository;
+        _unitOfWork = unitOfWork;
+        _clock = clock;
+    }
+
+    public async Task ExecuteAsync(RevokeSessionCommand command, CancellationToken cancellationToken = default)
+    {
+        var token = await _refreshTokenRepository.GetByIdAsync(command.SessionId, cancellationToken)
+            ?? throw new EntityNotFoundException("Session", command.SessionId);
+
+        if (token.UserId != command.UserId)
+            throw new UnauthorizedDomainException("You cannot revoke another user's session.");
+
+        var utcNow = _clock.UtcNow;
+        if (!token.IsActive(utcNow))
+            return;
+
+        token.Revoke(utcNow, command.IpAddress);
+        await _refreshTokenRepository.UpdateAsync(token, cancellationToken);
+        await _auditLogRepository.AddAsync(
+            AuditLog.CreateNew(command.UserId, "Auth.RevokeSession", "RefreshToken", $"Revoked session '{command.SessionId}'.", command.IpAddress, true, utcNow),
+            cancellationToken);
+        await _unitOfWork.SaveChangesAsync(cancellationToken);
+    }
+}

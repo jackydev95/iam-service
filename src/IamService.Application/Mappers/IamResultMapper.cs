@@ -39,6 +39,13 @@ public static class IamResultMapper
             user.Roles.Select(r => r.Name).ToArray(),
             user.GetPermissionCodes());
 
+    public static SessionResult ToResult(RefreshToken token) =>
+        new(
+            token.Id,
+            token.CreatedAtUtc,
+            token.ExpiresAtUtc,
+            token.CreatedByIp);
+
     public static AuditLogResult ToResult(AuditLog log) =>
         new(
             log.Id,

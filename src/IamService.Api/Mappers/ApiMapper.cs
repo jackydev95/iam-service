@@ -22,26 +22,32 @@ public static class ApiMapper
     public static ChangePasswordCommand ToCommand(Guid userId, ChangePasswordRequest request, string ipAddress) =>
         new(userId, request.CurrentPassword, request.NewPassword, ipAddress);
 
-    public static CreateUserCommand ToCommand(CreateUserRequest request) =>
-        new(request.Username, request.Email, request.Password, request.FirstName ?? string.Empty, request.LastName ?? string.Empty, request.RoleIds ?? []);
+    public static UpdateOwnProfileCommand ToCommand(Guid userId, UpdateOwnProfileRequest request, string ipAddress) =>
+        new(userId, request.Email, request.FirstName ?? string.Empty, request.LastName ?? string.Empty, ipAddress);
 
-    public static UpdateUserCommand ToCommand(Guid userId, UpdateUserRequest request) =>
-        new(userId, request.Email, request.FirstName ?? string.Empty, request.LastName ?? string.Empty, request.Status);
+    public static CreateUserCommand ToCommand(CreateUserRequest request, Guid? actorUserId, string ipAddress) =>
+        new(request.Username, request.Email, request.Password, request.FirstName ?? string.Empty, request.LastName ?? string.Empty, request.RoleIds ?? [], actorUserId, ipAddress);
 
-    public static AssignRolesCommand ToCommand(Guid userId, AssignRolesRequest request) =>
-        new(userId, request.RoleIds);
+    public static UpdateUserCommand ToCommand(Guid userId, UpdateUserRequest request, Guid? actorUserId, string ipAddress) =>
+        new(userId, request.Email, request.FirstName ?? string.Empty, request.LastName ?? string.Empty, request.Status, actorUserId, ipAddress);
 
-    public static CreateRoleCommand ToCommand(CreateRoleRequest request) =>
-        new(request.Name, request.Description ?? string.Empty, request.PermissionIds ?? []);
+    public static AssignRolesCommand ToCommand(Guid userId, AssignRolesRequest request, Guid? actorUserId, string ipAddress) =>
+        new(userId, request.RoleIds, actorUserId, ipAddress);
 
-    public static UpdateRoleCommand ToCommand(Guid roleId, UpdateRoleRequest request) =>
-        new(roleId, request.Name, request.Description ?? string.Empty);
+    public static AdminResetPasswordCommand ToCommand(Guid userId, AdminResetPasswordRequest request, Guid? actorUserId, string ipAddress) =>
+        new(userId, request.NewPassword, actorUserId, ipAddress);
 
-    public static AssignPermissionsCommand ToCommand(Guid roleId, AssignPermissionsRequest request) =>
-        new(roleId, request.PermissionIds);
+    public static CreateRoleCommand ToCommand(CreateRoleRequest request, Guid? actorUserId, string ipAddress) =>
+        new(request.Name, request.Description ?? string.Empty, request.PermissionIds ?? [], actorUserId, ipAddress);
 
-    public static CreatePermissionCommand ToCommand(CreatePermissionRequest request) =>
-        new(request.Code, request.Name, request.Description ?? string.Empty, request.Resource, request.Action);
+    public static UpdateRoleCommand ToCommand(Guid roleId, UpdateRoleRequest request, Guid? actorUserId, string ipAddress) =>
+        new(roleId, request.Name, request.Description ?? string.Empty, actorUserId, ipAddress);
+
+    public static AssignPermissionsCommand ToCommand(Guid roleId, AssignPermissionsRequest request, Guid? actorUserId, string ipAddress) =>
+        new(roleId, request.PermissionIds, actorUserId, ipAddress);
+
+    public static CreatePermissionCommand ToCommand(CreatePermissionRequest request, Guid? actorUserId, string ipAddress) =>
+        new(request.Code, request.Name, request.Description ?? string.Empty, request.Resource, request.Action, actorUserId, ipAddress);
 
     public static PermissionResponse ToResponse(PermissionResult result) =>
         new(result.Id, result.Code, result.Name, result.Description, result.Resource, result.Action, result.CreatedAtUtc);
@@ -77,6 +83,9 @@ public static class ApiMapper
             result.RefreshToken,
             result.RefreshTokenExpiresAtUtc,
             ToResponse(result.User));
+
+    public static SessionResponse ToResponse(SessionResult result) =>
+        new(result.Id, result.CreatedAtUtc, result.ExpiresAtUtc, result.CreatedByIp);
 
     public static AuditLogResponse ToResponse(AuditLogResult result) =>
         new(

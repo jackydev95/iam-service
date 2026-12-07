@@ -28,6 +28,26 @@ public interface IChangePasswordUseCase
     Task ExecuteAsync(ChangePasswordCommand command, CancellationToken cancellationToken = default);
 }
 
+public interface IUpdateOwnProfileUseCase
+{
+    Task<UserResult> ExecuteAsync(UpdateOwnProfileCommand command, CancellationToken cancellationToken = default);
+}
+
+public interface ILogoutAllUseCase
+{
+    Task ExecuteAsync(LogoutAllCommand command, CancellationToken cancellationToken = default);
+}
+
+public interface IListSessionsUseCase
+{
+    Task<IReadOnlyList<SessionResult>> ExecuteAsync(Guid userId, CancellationToken cancellationToken = default);
+}
+
+public interface IRevokeSessionUseCase
+{
+    Task ExecuteAsync(RevokeSessionCommand command, CancellationToken cancellationToken = default);
+}
+
 public interface ICreateUserUseCase
 {
     Task<UserResult> ExecuteAsync(CreateUserCommand command, CancellationToken cancellationToken = default);
@@ -50,12 +70,22 @@ public interface IUpdateUserUseCase
 
 public interface IDeleteUserUseCase
 {
-    Task ExecuteAsync(Guid userId, CancellationToken cancellationToken = default);
+    Task ExecuteAsync(Guid userId, Guid? actorUserId = null, string ipAddress = "unknown", CancellationToken cancellationToken = default);
 }
 
 public interface IAssignRolesToUserUseCase
 {
     Task<UserResult> ExecuteAsync(AssignRolesCommand command, CancellationToken cancellationToken = default);
+}
+
+public interface IUnlockUserUseCase
+{
+    Task<UserResult> ExecuteAsync(Guid userId, Guid? actorUserId = null, string ipAddress = "unknown", CancellationToken cancellationToken = default);
+}
+
+public interface IAdminResetPasswordUseCase
+{
+    Task ExecuteAsync(AdminResetPasswordCommand command, CancellationToken cancellationToken = default);
 }
 
 public interface ICreateRoleUseCase
@@ -80,7 +110,7 @@ public interface IUpdateRoleUseCase
 
 public interface IDeleteRoleUseCase
 {
-    Task ExecuteAsync(Guid roleId, CancellationToken cancellationToken = default);
+    Task ExecuteAsync(Guid roleId, Guid? actorUserId = null, string ipAddress = "unknown", CancellationToken cancellationToken = default);
 }
 
 public interface IAssignPermissionsToRoleUseCase

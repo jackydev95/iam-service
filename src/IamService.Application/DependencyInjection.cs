@@ -17,6 +17,10 @@ public static class DependencyInjection
         services.AddScoped<IRefreshTokenUseCase, RefreshTokenUseCaseImpl>();
         services.AddScoped<IRevokeTokenUseCase, RevokeTokenUseCaseImpl>();
         services.AddScoped<IChangePasswordUseCase, ChangePasswordUseCaseImpl>();
+        services.AddScoped<IUpdateOwnProfileUseCase, UpdateOwnProfileUseCaseImpl>();
+        services.AddScoped<ILogoutAllUseCase, LogoutAllUseCaseImpl>();
+        services.AddScoped<IListSessionsUseCase, ListSessionsUseCaseImpl>();
+        services.AddScoped<IRevokeSessionUseCase, RevokeSessionUseCaseImpl>();
 
         services.AddScoped<ICreateUserUseCase, CreateUserUseCaseImpl>();
         services.AddScoped<IGetUserUseCase, GetUserUseCaseImpl>();
@@ -24,6 +28,8 @@ public static class DependencyInjection
         services.AddScoped<IUpdateUserUseCase, UpdateUserUseCaseImpl>();
         services.AddScoped<IDeleteUserUseCase, DeleteUserUseCaseImpl>();
         services.AddScoped<IAssignRolesToUserUseCase, AssignRolesToUserUseCaseImpl>();
+        services.AddScoped<IUnlockUserUseCase, UnlockUserUseCaseImpl>();
+        services.AddScoped<IAdminResetPasswordUseCase, AdminResetPasswordUseCaseImpl>();
 
         services.AddScoped<ICreateRoleUseCase, CreateRoleUseCaseImpl>();
         services.AddScoped<IGetRoleUseCase, GetRoleUseCaseImpl>();
