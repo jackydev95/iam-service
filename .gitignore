@@ -1,0 +1,26 @@
+## .NET
+bin/
+obj/
+out/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+.vs/
+.vscode/
+.idea/
+TestResults/
+coverage/
+*.trx
+*.coverage
+*.coveragexml
+publish/
+
+## Secrets / Local overrides
+appsettings.Local.json
+.env
+*.pfx
+*.key
+
+## macOS
+.DS_Store

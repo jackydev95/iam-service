@@ -1,0 +1,99 @@
+using IamService.Api.Contracts.Requests;
+using IamService.Api.Contracts.Responses;
+using IamService.Application.DTOs.Commands;
+using IamService.Application.DTOs.Results;
+
+namespace IamService.Api.Mappers;
+
+public static class ApiMapper
+{
+    public static RegisterCommand ToCommand(RegisterRequest request, string ipAddress) =>
+        new(request.Username, request.Email, request.Password, request.FirstName ?? string.Empty, request.LastName ?? string.Empty, ipAddress);
+
+    public static LoginCommand ToCommand(LoginRequest request, string ipAddress) =>
+        new(request.UsernameOrEmail, request.Password, ipAddress);
+
+    public static RefreshTokenCommand ToCommand(RefreshTokenRequest request, string ipAddress) =>
+        new(request.RefreshToken, ipAddress);
+
+    public static RevokeTokenCommand ToCommand(RevokeTokenRequest request, string ipAddress) =>
+        new(request.RefreshToken, ipAddress);
+
+    public static ChangePasswordCommand ToCommand(Guid userId, ChangePasswordRequest request, string ipAddress) =>
+        new(userId, request.CurrentPassword, request.NewPassword, ipAddress);
+
+    public static CreateUserCommand ToCommand(CreateUserRequest request) =>
+        new(request.Username, request.Email, request.Password, request.FirstName ?? string.Empty, request.LastName ?? string.Empty, request.RoleIds ?? []);
+
+    public static UpdateUserCommand ToCommand(Guid userId, UpdateUserRequest request) =>
+        new(userId, request.Email, request.FirstName ?? string.Empty, request.LastName ?? string.Empty, request.Status);
+
+    public static AssignRolesCommand ToCommand(Guid userId, AssignRolesRequest request) =>
+        new(userId, request.RoleIds);
+
+    public static CreateRoleCommand ToCommand(CreateRoleRequest request) =>
+        new(request.Name, request.Description ?? string.Empty, request.PermissionIds ?? []);
+
+    public static UpdateRoleCommand ToCommand(Guid roleId, UpdateRoleRequest request) =>
+        new(roleId, request.Name, request.Description ?? string.Empty);
+
+    public static AssignPermissionsCommand ToCommand(Guid roleId, AssignPermissionsRequest request) =>
+        new(roleId, request.PermissionIds);
+
+    public static CreatePermissionCommand ToCommand(CreatePermissionRequest request) =>
+        new(request.Code, request.Name, request.Description ?? string.Empty, request.Resource, request.Action);
+
+    public static PermissionResponse ToResponse(PermissionResult result) =>
+        new(result.Id, result.Code, result.Name, result.Description, result.Resource, result.Action, result.CreatedAtUtc);
+
+    public static RoleResponse ToResponse(RoleResult result) =>
+        new(
+            result.Id,
+            result.Name,
+            result.Description,
+            result.IsSystem,
+            result.CreatedAtUtc,
+            result.UpdatedAtUtc,
+            result.Permissions.Select(ToResponse).ToArray());
+
+    public static UserResponse ToResponse(UserResult result) =>
+        new(
+            result.Id,
+            result.Username,
+            result.Email,
+            result.FirstName,
+            result.LastName,
+            result.Status.ToString(),
+            result.LastLoginAtUtc,
+            result.CreatedAtUtc,
+            result.UpdatedAtUtc,
+            result.Roles,
+            result.Permissions);
+
+    public static AuthResponse ToResponse(AuthResult result) =>
+        new(
+            result.AccessToken,
+            result.AccessTokenExpiresAtUtc,
+            result.RefreshToken,
+            result.RefreshTokenExpiresAtUtc,
+            ToResponse(result.User));
+
+    public static AuditLogResponse ToResponse(AuditLogResult result) =>
+        new(
+            result.Id,
+            result.UserId,
+            result.Action,
+            result.Resource,
+            result.Details,
+            result.IpAddress,
+            result.Succeeded,
+            result.CreatedAtUtc);
+
+    public static PagedResponse<TOut> ToPagedResponse<TIn, TOut>(PagedResult<TIn> result, Func<TIn, TOut> mapItem) =>
+        new(
+            result.Items.Select(mapItem).ToArray(),
+            result.Page,
+            result.PageSize,
+            result.TotalCount,
+            result.TotalPages);
+}
